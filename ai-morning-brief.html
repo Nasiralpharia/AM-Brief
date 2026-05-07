@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>AI Morning Brief</title>
+
+<!-- PWA Manifest (inline via blob for single-file portability) -->
+<script>
+  const manifest = {
+    name: "AI Morning Brief",
+    short_name: "AM Brief",
+    description: "Daily AI news briefing",
+    start_url: ".",
+    display: "standalone",
+    background_color: "#0f0e0c",
+    theme_color: "#0f0e0c",
+    icons: [
+      { src: buildIconDataURL(192), sizes: "192x192", type: "image/png" },
+      { src: buildIconDataURL(512), sizes: "512x512", type: "image/png" }
+    ]
+  };
+
+  function buildIconDataURL(size) {
+    const canvas = document.createElement('canvas');
+    canvas.width = size; canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const r = size * 0.08;
+
+    // Background: ink
+    ctx.fillStyle = '#0f0e0c';
+    ctx.beginPath();
+    ctx.moveTo(r, 0);
+    ctx.arcTo(size, 0, size, size, r);
+    ctx.arcTo(size, size, 0, size, r);
+    ctx.arcTo(0, size, 0, 0, r);
+    ctx.arcTo(0, 0, size, 0, r);
+    ctx.closePath();
+    ctx.fill();
+
+    // Top accent bar: red
+    ctx.fillStyle = '#c8391a';
+    ctx.fillRect(0, 0, size, size * 0.045);
+
+    // "AM" text
+    const fs = size * 0.42;
+    ctx.fillStyle = '#f5f0e8';
+    ctx.font = `900 ${fs}px Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('AM', size / 2, size * 0.54);
+
+    // Bottom dot: gold
+    ctx.fillStyle = '#b8952a';
+    const dotR = size * 0.045;
+    ctx.beginPath();
+    ctx.arc(size / 2, size * 0.82, dotR, 0, Math.PI * 2);
+    ctx.fill();
+
+    return canvas.toDataURL('image/png');
+  }
+
+  // Inject manifest link after DOM is ready
+  document.addEventListener('DOMContentLoaded', () => {
+    const icon192 = buildIconDataURL(192);
+    const icon512 = buildIconDataURL(512);
+
+    const mf = { ...manifest, icons: [
+      { src: icon192, sizes: "192x192", type: "image/png" },
+      { src: icon512, sizes: "512x512", type: "image/png" }
+    ]};
+    const blob = new Blob([JSON.stringify(mf)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('link');
+    link.rel = 'manifest'; link.href = url;
+    document.head.appendChild(link);
+
+    // Apple touch icon
+    const appleLink = document.createElement('link');
+    appleLink.rel = 'apple-touch-icon';
+    appleLink.href = icon192;
+    document.head.appendChild(appleLink);
+
+    // Favicon
+    const favLink = document.createElement('link');
+    favLink.rel = 'icon'; favLink.type = 'image/png';
+    favLink.href = buildIconDataURL(64);
+    document.head.appendChild(favLink);
+  });
+</script>
+
+<meta name="theme-color" content="#0f0e0c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="AM Brief">
+<meta name="mobile-web-app-capable" content="yes">
+
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0f0e0c;
+    --paper: #f5f0e8;
+    --cream: #ede8dc;
+    --accent: #c8391a;
+    --accent-light: #e8d5d0;
+    --muted: #7a7469;
+    --border: #d4cfc5;
+    --gold: #b8952a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* MASTHEAD */
+  .masthead {
+    background: var(--ink);
+    color: var(--paper);
+    padding: 20px 20px 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .masthead::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent) 0%, var(--gold) 50%, var(--accent) 100%);
+  }
+
+  .masthead-eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+
+  .masthead-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 32px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    color: var(--paper);
+  }
+
+  .masthead-title span {
+    color: var(--accent);
+    font-style: italic;
+  }
+
+  .masthead-date {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 8px;
+    letter-spacing: 0.05em;
+  }
+
+  /* MAIN CONTENT */
+  .container {
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 0 0 80px;
+  }
+
+  /* GENERATE BUTTON */
+  .generate-section {
+    padding: 24px 20px 0;
+  }
+
+  .btn-generate {
+    width: 100%;
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 16px 24px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-generate:hover:not(:disabled) {
+    background: #a82e14;
+  }
+
+  .btn-generate:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .btn-generate .btn-icon {
+    font-size: 16px;
+  }
+
+  /* STATUS BAR */
+  .status-bar {
+    margin: 12px 20px 0;
+    padding: 10px 14px;
+    background: var(--cream);
+    border-left: 3px solid var(--gold);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+    display: none;
+  }
+
+  .status-bar.visible { display: flex; align-items: center; gap: 8px; }
+
+  .spinner {
+    width: 12px; height: 12px;
+    border: 2px solid var(--border);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    flex-shrink: 0;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* DIVIDER */
+  .section-divider {
+    margin: 24px 20px 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .section-divider-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .section-divider-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* ERROR */
+  .error-box {
+    margin: 16px 20px 0;
+    padding: 14px 16px;
+    background: #fff0ee;
+    border: 1px solid #f0c4bc;
+    border-left: 3px solid var(--accent);
+    font-size: 13px;
+    color: #8a2a1a;
+    line-height: 1.5;
+    display: none;
+  }
+  .error-box.visible { display: block; }
+
+  /* BRIEF CONTENT */
+  .brief-content {
+    padding: 0 20px;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+  }
+
+  .brief-content.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* BULLETIN SECTION */
+  .bulletin-header {
+    margin-top: 24px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .bulletin-label {
+    font-family: 'Playfair Display', serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .bulletin-count {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  /* NEWS ITEMS */
+  .news-item {
+    border-top: 1px solid var(--border);
+    padding: 16px 0;
+    position: relative;
+  }
+
+  .news-item:last-child {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .news-category {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+
+  .news-headline {
+    font-family: 'Playfair Display', serif;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--ink);
+    margin-bottom: 6px;
+  }
+
+  .news-summary {
+    font-size: 14px;
+    line-height: 1.6;
+    color: #3a3832;
+    font-weight: 300;
+  }
+
+  /* DEEP DIVE */
+  .deep-dive {
+    margin-top: 28px;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 22px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .deep-dive::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--gold));
+  }
+
+  .deep-dive-eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 10px;
+  }
+
+  .deep-dive-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 22px;
+    font-weight: 900;
+    line-height: 1.2;
+    color: var(--paper);
+    margin-bottom: 14px;
+    font-style: italic;
+  }
+
+  .deep-dive-body {
+    font-size: 14px;
+    line-height: 1.75;
+    color: #c8c3b8;
+    font-weight: 300;
+  }
+
+  .deep-dive-body p + p {
+    margin-top: 12px;
+  }
+
+  /* FOOTER */
+  .brief-footer {
+    margin: 20px 0 0;
+    padding: 14px 0;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .brief-footer-timestamp {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  .brief-footer-count {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  /* HISTORY PILL */
+  .history-section {
+    padding: 20px 20px 0;
+  }
+
+  .history-toggle {
+    background: none;
+    border: 1px solid var(--border);
+    padding: 8px 14px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .history-toggle:hover { border-color: var(--ink); color: var(--ink); }
+
+  .history-list {
+    margin-top: 12px;
+    display: none;
+  }
+
+  .history-list.open { display: block; }
+
+  .history-item {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.03em;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .history-clear {
+    margin-top: 10px;
+    background: none;
+    border: none;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--accent);
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    text-decoration: underline;
+    padding: 0;
+  }
+
+  /* EMPTY STATE */
+  .empty-state {
+    padding: 48px 20px;
+    text-align: center;
+  }
+
+  .empty-state-icon {
+    font-size: 40px;
+    margin-bottom: 16px;
+    opacity: 0.4;
+  }
+
+  .empty-state-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--ink);
+    margin-bottom: 8px;
+  }
+
+  .empty-state-body {
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.6;
+    max-width: 280px;
+    margin: 0 auto;
+  }
+
+  @media (max-width: 400px) {
+    .masthead-title { font-size: 27px; }
+    .deep-dive-title { font-size: 19px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="masthead">
+  <div class="masthead-eyebrow">Daily Intelligence</div>
+  <div class="masthead-title">AI <span>Morning</span> Brief</div>
+  <div class="masthead-date" id="masthead-date">Loading date...</div>
+</div>
+
+<div class="container">
+  <div class="generate-section">
+    <button class="btn-generate" id="btn-generate" onclick="generateBrief()">
+      <span class="btn-icon">☀</span>
+      <span id="btn-label">Generate Today's Brief</span>
+    </button>
+  </div>
+
+  <div class="status-bar" id="status-bar">
+    <div class="spinner"></div>
+    <span id="status-text">Scanning AI news feeds...</span>
+  </div>
+
+  <div class="error-box" id="error-box"></div>
+
+  <div id="brief-output"></div>
+
+  <div class="history-section" id="history-section" style="display:none">
+    <button class="history-toggle" onclick="toggleHistory()">📋 Seen Stories (<span id="seen-count">0</span>)</button>
+    <div class="history-list" id="history-list"></div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'ai_brief_seen_headlines';
+const BRIEF_DATE_KEY = 'ai_brief_last_date';
+const BRIEF_CACHE_KEY = 'ai_brief_cache';
+
+// --- Date helpers ---
+function todayStr() {
+  return new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+}
+
+function formatDateDisplay() {
+  return new Date().toLocaleDateString('en-US', {
+    timeZone: 'America/New_York',
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+  });
+}
+
+// --- Seen headlines storage ---
+function getSeenHeadlines() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  } catch { return []; }
+}
+
+function addSeenHeadlines(headlines) {
+  const seen = getSeenHeadlines();
+  const updated = [...new Set([...seen, ...headlines])].slice(-200); // keep last 200
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+}
+
+function clearSeenHeadlines() {
+  localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(BRIEF_DATE_KEY);
+  localStorage.removeItem(BRIEF_CACHE_KEY);
+  renderHistory();
+  document.getElementById('brief-output').innerHTML = '';
+  document.getElementById('history-section').style.display = 'none';
+}
+
+// --- Cache today's brief ---
+function getCachedBrief() {
+  try {
+    const date = localStorage.getItem(BRIEF_DATE_KEY);
+    if (date !== todayStr()) return null;
+    const cached = localStorage.getItem(BRIEF_CACHE_KEY);
+    return cached ? JSON.parse(cached) : null;
+  } catch { return null; }
+}
+
+function cacheBrief(data) {
+  localStorage.setItem(BRIEF_DATE_KEY, todayStr());
+  localStorage.setItem(BRIEF_CACHE_KEY, JSON.stringify(data));
+}
+
+// --- History UI ---
+function renderHistory() {
+  const seen = getSeenHeadlines();
+  document.getElementById('seen-count').textContent = seen.length;
+
+  const list = document.getElementById('history-list');
+  if (seen.length === 0) {
+    list.innerHTML = '<div class="history-item" style="color:var(--muted)">No stories tracked yet.</div>';
+    return;
+  }
+  list.innerHTML = seen.slice().reverse().slice(0, 20).map(h =>
+    `<div class="history-item"><span>${h}</span></div>`
+  ).join('') +
+  (seen.length > 0 ? `<button class="history-clear" onclick="clearSeenHeadlines()">Clear all history & reset</button>` : '');
+}
+
+function toggleHistory() {
+  const list = document.getElementById('history-list');
+  list.classList.toggle('open');
+  renderHistory();
+}
+
+// --- Render brief ---
+function renderBrief(data) {
+  const { items, deepDive, generatedAt } = data;
+
+  const newsHTML = items.map((item, i) => `
+    <div class="news-item">
+      <div class="news-category">${item.category}</div>
+      <div class="news-headline">${item.headline}</div>
+      <div class="news-summary">${item.summary}</div>
+    </div>
+  `).join('');
+
+  const deepDiveParas = deepDive.body.split('\n\n').map(p => `<p>${p.trim()}</p>`).join('');
+
+  const html = `
+    <div class="brief-content" id="brief-inner">
+      <div class="section-divider">
+        <div class="section-divider-line"></div>
+        <div class="section-divider-label">Today's Bulletin</div>
+        <div class="section-divider-line"></div>
+      </div>
+
+      <div style="padding: 0 20px;">
+        <div class="bulletin-header">
+          <div class="bulletin-label">Top Stories</div>
+          <div class="bulletin-count">${items.length} items</div>
+        </div>
+        ${newsHTML}
+
+        <div class="brief-footer">
+          <div class="brief-footer-timestamp">Generated ${generatedAt}</div>
+          <div class="brief-footer-count">${getSeenHeadlines().length} stories tracked</div>
+        </div>
+      </div>
+
+      <div class="deep-dive">
+        <div class="deep-dive-eyebrow">⬛ Deep Dive — Most Newsworthy</div>
+        <div class="deep-dive-title">${deepDive.title}</div>
+        <div class="deep-dive-body">${deepDiveParas}</div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('brief-output').innerHTML = html;
+  setTimeout(() => {
+    const el = document.getElementById('brief-inner');
+    if (el) el.classList.add('visible');
+  }, 50);
+
+  // Show history section
+  document.getElementById('history-section').style.display = 'block';
+  renderHistory();
+}
+
+// --- Status helpers ---
+function setStatus(msg) {
+  const bar = document.getElementById('status-bar');
+  bar.classList.add('visible');
+  document.getElementById('status-text').textContent = msg;
+}
+
+function clearStatus() {
+  document.getElementById('status-bar').classList.remove('visible');
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-box');
+  el.textContent = msg;
+  el.classList.add('visible');
+}
+
+function clearError() {
+  const el = document.getElementById('error-box');
+  el.classList.remove('visible');
+}
+
+// --- Main generate ---
+async function generateBrief() {
+  const btn = document.getElementById('btn-generate');
+  const label = document.getElementById('btn-label');
+  clearError();
+
+  // Check cache
+  const cached = getCachedBrief();
+  if (cached) {
+    renderBrief(cached);
+    btn.disabled = false;
+    label.textContent = "Refresh Brief";
+    return;
+  }
+
+  btn.disabled = true;
+  label.textContent = "Generating...";
+
+  const seenHeadlines = getSeenHeadlines();
+  const seenNote = seenHeadlines.length > 0
+    ? `\n\nIMPORTANT — Do NOT include any of these already-reported topics or stories (they have been covered in previous briefings):\n${seenHeadlines.slice(-50).join('\n')}`
+    : '';
+
+  const today = formatDateDisplay();
+
+  const prompt = `You are an AI industry journalist writing a concise morning briefing for ${today}.
+
+Your reader is a tech-savvy professional who wants to stay current on AI. Focus on:
+1. New AI model releases (what model, who released it, why it matters)
+2. New AI industry terminology or definitions (e.g., new concepts like "vibe coding", "agentic AI", etc.)
+3. Significant company moves, funding, or strategic shifts in AI
+4. Meaningful AI product launches or capability milestones
+
+Use web search to find TODAY'S actual AI news. Search for recent news from the last 48 hours.
+${seenNote}
+
+Return ONLY valid JSON in this exact structure (no markdown, no preamble):
+{
+  "items": [
+    {
+      "category": "New Model | New Definition | Industry Move | Product Launch",
+      "headline": "Short punchy headline (max 12 words)",
+      "summary": "2-3 sentence summary. What happened, why it matters. Plain language, no hype."
+    }
+  ],
+  "deepDive": {
+    "title": "The most newsworthy item as a compelling title (max 15 words)",
+    "body": "3-4 paragraphs separated by double newlines. Go deeper on the most important story — what it is, the context behind it, who the key players are, and why it actually matters for the future of AI. Write with authority and clarity. No fluff."
+  }
+}
+
+Rules:
+- items array: exactly 4-5 items
+- Every item must be genuinely new news from the last 48 hours
+- Deep dive must be the most significant story from the items
+- Do NOT repeat topics from the excluded list above
+- Output ONLY the JSON object, nothing else`;
+
+  try {
+    setStatus('Searching for today\'s AI news...');
+
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        tools: [{ type: 'web_search_20250305', name: 'web_search' }],
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.error?.message || `API error ${response.status}`);
+    }
+
+    setStatus('Writing your briefing...');
+    const data = await response.json();
+
+    // Extract text from response (may be after tool use blocks)
+    const textBlock = data.content?.find(b => b.type === 'text');
+    if (!textBlock) throw new Error('No text response from API. Try again.');
+
+    let raw = textBlock.text.trim();
+    // Strip any markdown fences
+    raw = raw.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (e) {
+      // Try to extract JSON object
+      const match = raw.match(/\{[\s\S]*\}/);
+      if (match) parsed = JSON.parse(match[0]);
+      else throw new Error('Could not parse briefing. Please try again.');
+    }
+
+    if (!parsed.items || !parsed.deepDive) {
+      throw new Error('Incomplete response from API. Please try again.');
+    }
+
+    const briefData = {
+      ...parsed,
+      generatedAt: new Date().toLocaleTimeString('en-US', {
+        hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'America/New_York'
+      }) + ' ET'
+    };
+
+    // Save headlines to seen list
+    const newHeadlines = parsed.items.map(i => i.headline);
+    addSeenHeadlines(newHeadlines);
+
+    // Cache this brief for today
+    cacheBrief(briefData);
+
+    clearStatus();
+    renderBrief(briefData);
+    label.textContent = "Refresh Brief";
+    btn.disabled = false;
+
+  } catch (err) {
+    clearStatus();
+    showError('⚠ ' + (err.message || 'Something went wrong. Check your connection and try again.'));
+    btn.disabled = false;
+    label.textContent = "Try Again";
+  }
+}
+
+// --- Init ---
+document.getElementById('masthead-date').textContent = formatDateDisplay();
+
+// Show cached brief on load if available
+const cached = getCachedBrief();
+if (cached) {
+  renderBrief(cached);
+  document.getElementById('btn-label').textContent = 'Refresh Brief';
+}
+
+renderHistory();
+if (getSeenHeadlines().length > 0) {
+  document.getElementById('history-section').style.display = 'block';
+}
+</script>
+</body>
+</html>
